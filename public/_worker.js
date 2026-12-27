@@ -141,6 +141,19 @@ export default {
  }
 }
 async function fetchCover(request,url){
+  const edition=/^\/api\/cover\/edition\/(\d{9}[\dX])$/.exec(url.pathname)
+  if(edition&&request.method==='GET'&&!url.search){
+   const isbn=edition[1]
+   const sum=[...isbn].reduce((n,d,i)=>n+(d==='X'?10:Number(d))*(10-i),0)
+   if(sum%11!==0)return new Response(null,{status:400})
+   try{
+    const image=await fetch('https://m.media-amazon.com/images/P/'+isbn+'.01.LZZZZZZZ.jpg',{redirect:'manual',signal:AbortSignal.timeout(4200)})
+    if(!image.ok||!/^image\/jpeg\b/i.test(image.headers.get('content-type')||''))return new Response(null,{status:404})
+    const bytes=new Uint8Array(await image.arrayBuffer())
+    if(bytes.length<500||bytes[0]!==255||bytes[1]!==216)return new Response(null,{status:404})
+    return new Response(bytes,{headers:{'Content-Type':'image/jpeg'}})
+   }catch{return new Response(null,{status:502})}
+  }
   const open=/^\/api\/cover\/open\/(id|isbn)\/([0-9]{1,13}X?)$/.exec(url.pathname)
   if(open&&request.method==='GET'&&!url.search){
    try{
@@ -210,7 +223,7 @@ async function fetchCover(request,url){
     return new Response(image.body,{headers:{'Content-Type':type,'Cache-Control':'public,max-age=86400'}})
    }catch{return new Response(null,{status:502})}
   }
-  const match=/^\/api\/cover\/(\d{9}[0-9X]|\d{13})$/.exec(url.pathname)
+  const match=/^\/api\/cover\/(?:google\/)?(\d{9}[0-9X]|\d{13})$/.exec(url.pathname)
   if(!match||request.method!=='GET'||url.search)return new Response(null,{status:400})
   const key='ISBN:'+match[1]
   // Some editions have a cover even when the metadata endpoint omits thumbnail_url.

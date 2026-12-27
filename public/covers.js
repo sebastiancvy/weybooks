@@ -58,16 +58,28 @@ async function digitalCover(title,author,others=''){
  const start=Math.max(Date.now(),appleAfter)
  appleAfter=start+3100
  await new Promise(done=>setTimeout(done,start-Date.now()))
- const query=new URLSearchParams({term:fold(title+' '+author),entity:'ebook',country:'ES',limit:5})
- if(location.protocol!=='file:')return remoteImage('/api/cover/ebook?'+new URLSearchParams({title:fold(title),author:fold(author),others:others.split(',').map(fold).join(',')}))
- const endpoint='https://itunes.apple.com/search?'
- const response=await fetch(endpoint+query,{signal:AbortSignal.timeout(7000)})
+ if(!fileMode){
+  const proxied=await remoteImage('/api/cover/ebook?'+new URLSearchParams({title:fold(title),author:fold(author),others:others.split(',').map(fold).join(',')}))
+  if(proxied)return proxied
+ }
+ // Apple can return different results for the reader's region and the Worker.
+ const names=[author,...others.split(',')].map(fold).filter(Boolean)
+ const sameWriter=value=>value.split(/ & |, | y /).some(part=>{
+  const actual=fold(part).split(' ')
+  return names.some(name=>{
+   const expected=name.split(' ')
+   return name===fold(part)||(expected.length>1&&actual[0]===expected[0]&&actual.at(-1)===expected.at(-1))
+  })
+ })
+ const query=new URLSearchParams({term:fold(title),entity:'ebook',country:L('MX','US'),limit:15})
+ const response=await fetch('https://itunes.apple.com/search?'+query,{signal:AbortSignal.timeout(4500),credentials:'omit',referrerPolicy:'no-referrer'})
  if(!response.ok)return null
- const item=(await response.json()).results.find(d=>fold(d.trackName||'')===fold(title)&&fold(d.artistName||'')===fold(author))
- if(!item?.artworkUrl100)return null
+ const item=(await response.json()).results.find(d=>d.artworkUrl100&&fold((d.trackName||'').split(/: | \(/)[0])===fold(title)&&sameWriter(d.artistName||''))
+ if(!item)return null
  const url=new URL(item.artworkUrl100)
- if(url.protocol!=='https:'||!url.hostname.endsWith('.mzstatic.com'))return null
- return remoteImage(url.href)
+ if(url.protocol!=='https:'||!/^is\d+-ssl\.mzstatic\.com$/.test(url.host))return null
+ const full=url.href.replace('/100x100bb.', '/600x600bb.')
+ return await remoteImage(full)||(full!==url.href?await remoteImage(url.href):null)
 }
 async function readImage(blob){
  const img=new Image()
@@ -115,27 +127,45 @@ async function catalogCover(b){
   const img=await remoteImage(coverURL('isbn',b.isbn))
   if(img)return img
   if(location.protocol!=='file:'){
-   const other=await remoteImage('/api/cover/'+b.isbn)
+   const other=await remoteImage('/api/cover/google/'+b.isbn)
    if(other)return other
   }
  }
  const title=b.title.split(/: | \(| \/ |(?<=[a-záéíóúñ]{3})\. /)[0]
- if(!title||!b.author)return null
+ if(!title||(!b.author&&(b.isbn||b.goodreads)))return null
  const start=Math.max(Date.now(),searchAfter)
  searchAfter=start+1100
  await new Promise(done=>setTimeout(done,start-Date.now()))
- const params=new URLSearchParams({title,author:b.author,lang:L('es','en'),fields:'title,author_name,cover_i',limit:5})
+ const params=new URLSearchParams({title,...(b.author?{author:b.author}:{}),lang:L('es','en'),fields:'title,author_name,cover_i',limit:5})
  try{
   const r=await fetch('https://openlibrary.org/search.json?'+params,{signal:AbortSignal.timeout(7000)})
   if(r.ok){
-   const found=(await r.json()).docs.find(d=>d.cover_i&&d.cover_i!==b.coverId&&fold(d.title)===fold(title))
-   if(found){
-    const img=await remoteImage(coverURL('id',found.cover_i))
+   const matches=(await r.json()).docs.filter(d=>fold(d.title)===fold(title))
+   // Without an author, ambiguous titles require manual selection.
+   const authors=new Set(matches.map(d=>fold(d.author_name?.[0]||'')))
+   if(!b.author&&(authors.size!==1||authors.has('')))return null
+   const ids=[...new Set(matches.map(d=>d.cover_i).filter(id=>id&&id!==b.coverId))]
+   for(const id of ids.slice(0,2)){
+    const img=await remoteImage(coverURL('id',id))
     if(img)return img
    }
   }
  }catch{}
- return digitalCover(title,b.author,b.coauthors)
+ if(!b.author)return null
+ const apple=await digitalCover(title,b.author,b.coauthors).catch(()=>null)
+ if(apple)return apple
+ if(!fileMode&&b.editions?.length){
+  const checked=new Set(isbnVariants(b.isbn))
+  let tries=0
+  for(const code of b.editions){
+   if(checked.has(code))continue
+   isbnVariants(code).forEach(v=>checked.add(v))
+   const other=await remoteImage('/api/cover/google/'+code)
+   if(other){resolvedISBN.set(coverKey(b),code);return other}
+   if(++tries===2)break
+  }
+ }
+ return null
 }
 async function folderCover(code){
  if(!fileMode)return remoteImage('portadas/'+code+'.jpg')
@@ -151,6 +181,11 @@ async function resolveCover(b){
  }
  // A title search may return several editions. Limit speculative R2 reads.
  if(!fileMode){
+  const short=isbnVariants(b.isbn).find(code=>code.length===10)
+  if(short){
+   const edition=await remoteImage('/api/cover/edition/'+short)
+   if(edition)return edition
+  }
   const candidates=new Set([b.isbn,...(b.editions||[]).slice(0,3)].flatMap(isbnVariants))
   for(const code of candidates){
    const img=await remoteImage('/api/cover/r2/'+code+'.jpg')
@@ -199,8 +234,7 @@ async function loadCover(b){
  if(!jobs.has(key)){
   jobs.set(key,new Promise(finish=>{
    const task={key,book:{...b},finish}
-   if(demoBooks.includes(b))queue.push(task)
-   else queue.push(task)
+   queue.push(task)
   }))
   drain()
  }

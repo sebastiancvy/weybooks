@@ -17,7 +17,7 @@ $('#faq').onclick=()=>screen(english?englishHelp():`<h2>Ayuda</h2>
 <details><summary>¿Qué libros se incluyen?</summary><p>Solo los marcados como leídos. Filtramos por fecha de finalización. Los que no tienen fecha aparecen en «Todos los años». Cada fila cuenta una vez. También puedes usar un CSV con Título, Autor, Páginas, Fecha de lectura (AAAA-MM-DD) y Valoración de 1 a 5. Sin columna de estado, todas las filas se consideran leídas.</p></details>
 <details><summary>¿Cómo se calculan las estadísticas?</summary><p>Las páginas se suman solo si están disponibles. Estimamos 250 palabras por página y 30 páginas por hora. Los empates mantienen el orden de tu lista.</p></details>
 <details><summary>¿Cómo se ordenan los colores?</summary><p>El lomo toma el tono que más se repite en la portada. «Por colores» incluye todas las lecturas del período. Primero aparecen los colores del arcoíris, después los tonos neutros y al final los libros sin imagen. Puedes subir una portada al editar cada libro.</p></details>
-<details><summary>¿Se guardan mis datos?</summary><p>Al compartir, el resumen se guarda en Cloudflare KV para generar un enlace corto. Para recuperar portadas de Goodreads se consulta el identificador público de cada libro. Quien tenga el enlace compartido puede ver tu perfil y las lecturas incluidas. La lista se procesa en esta pestaña y se borra al recargar. Para buscar portadas se consulta el ISBN en Open Library y, si hace falta, en Google Books mediante Cloudflare. El título y el autor también pueden enviarse a Apple Books y a <a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a>. Las páginas sugeridas pueden variar según la edición.</p></details>`)
+<details><summary>¿Se guardan mis datos?</summary><p>Al compartir, el resumen se guarda en Cloudflare KV para generar un enlace corto. Si los catálogos fallan, el Worker consulta la portada de Amazon por ISBN antes de buscar en R2. Para recuperar portadas de Goodreads se consulta el identificador público de cada libro. Quien tenga el enlace compartido puede ver tu perfil y las lecturas incluidas. La lista se procesa en esta pestaña y se borra al recargar. Para buscar portadas se consulta el ISBN en Open Library y, si hace falta, en Google Books mediante Cloudflare. El título y el autor también pueden enviarse a Apple Books y a <a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a>. Las páginas sugeridas pueden variar según la edición.</p></details>`)
 let slide=0
 const sample=stats(demo),slides=[0,1,2,9,7]
 function hero(i,animate=true){
@@ -129,7 +129,8 @@ function search(){
  const b={isbn,editions:exact?[]:codes.slice(1),coverId:d.cover_i,title:d.title,author:d.author_name?.[0]||'',pages:d.number_of_pages_median||0}
  const el=document.createElement('button');el.className='item row';el.style='width:100%;text-align:left'
  el.innerHTML='<span>'+esc(b.title)+'<small>'+esc(b.author)+'</small></span>'+icon('plus')
- el.onclick=()=>bookForm(b);list.append(el);if(b.coverId||b.isbn){const mini=document.createElement('div');el.prepend(mini);thumbnail(mini,b)}
+ el.onclick=()=>bookForm(b);list.append(el)
+ const mini=document.createElement('div');el.prepend(mini);thumbnail(mini,b)
  })
  }catch{p.textContent=L('No se pudo consultar Open Library. Vuelve a intentar o añade el libro manualmente.',"Open Library is unavailable. Try again or enter the book manually.")}
  finally{btn.disabled=false}
@@ -148,7 +149,7 @@ function bookForm(b){
  <label>${L("Mes","Month")}<select name="month"><option value="0">${L("Sin mes","No month")}</option>${monthsList().map((m,i)=>`<option value="${i+1}" ${b.month===i+1?'selected':''}>${m}</option>`).join('')}</select></label></div>
  <button class="primary">${L("Guardar libro","Save book")}</button></form><button id="return">${L("Cancelar","Cancel")}</button>`)
  let custom=null
- if(editing||b.coverId||b.isbn)thumbnail($('#mini'),b)
+ if(b.title||b.isbn)thumbnail($('#mini'),b)
  $('#photo').onchange=async e=>{
  const input=e.target,save=input.form.querySelector('button'),mini=$('#mini')
  if(!input.files.length)return

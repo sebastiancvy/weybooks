@@ -1,0 +1,7 @@
+Guarda aquí portadas públicas en JPEG. Usa el ISBN sin espacios ni guiones y la extensión .jpg en minúsculas.
+Ejemplo: 6073807457.jpg
+Si el ISBN-10 termina en X, escríbela en mayúscula. Conserva los ceros iniciales.
+Solo necesitas un archivo por edición. También se reconoce el ISBN-13 equivalente.
+La web consulta esta carpeta únicamente si los catálogos externos no entregan una portada válida.
+Si falta el ISBN en Goodreads, usa goodreads- seguido del Book Id y .jpg, por ejemplo goodreads-123456.jpg.
+Desde la raíz del proyecto, ejecuta npm run empaquetar y publica el nuevo Weybooks-Pages.zip.

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weybooks · Tu año en libros</title>
+<meta name="description" content="Convierte tus lecturas en tarjetas animadas con tus estadísticas, autores y libros favoritos. Importa Goodreads o añade libros a mano.">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Weybooks">
+<meta property="og:title" content="Weybooks · Tu año en libros">
+<meta property="og:description" content="Crea y comparte tu resumen de lectura con portadas, estadísticas y tus libros favoritos.">
+<meta property="og:url" content="/">
+<meta property="og:image" content="/weybooks-og.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Weybooks. Tu año en libros y una selección de tarjetas con portadas reales.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Weybooks · Tu año en libros">
+<meta name="twitter:description" content="Convierte tus lecturas en tarjetas animadas y comparte tus favoritos.">
+<meta name="twitter:image" content="/weybooks-og.jpg">
+<meta name="twitter:image:alt" content="Weybooks. Tu año en libros y una selección de tarjetas con portadas reales.">
+<link rel="preload" href="demo-ee62fc930aaf.js" as="script">
+<link rel="preload" href="fraunces-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fraunces-latin-wght-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="dm-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<header><nav><a href="./" class="brand"><svg viewBox="0 0 48 40" width="44" fill="currentColor"><path d="M23 36Q14 28 1 30V8Q13 9 23 22M25 36Q34 28 47 30V8Q35 9 25 22M24 20Q20 12 9 7V2Q21 6 24 15Q27 6 39 2V7Q28 12 24 20"/></svg>Weybooks</a>
+<button id="how">Cómo funciona</button><button id="faq"><i data-i="circle-help"></i>Ayuda</button><select id="language" aria-label="Idioma" title="Idioma"><option value="es" lang="es">ES</option><option value="en" lang="en">EN</option></select><button id="theme" aria-label="Cambiar tema"><i data-i="moon"></i></button></nav></header>
+<main>
+<section class="hero">
+<div class="intro">
+<div class="edition"><span>✳</span> Edición <b class="year"></b></div>
+<h1>Tu año<br>en <em>libros<svg viewBox="0 0 330 25"><path d="M4 21Q138 -8 326 12Q154 5 60 23" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg></em><strong>.</strong></h1>
+<p>Convierte tus lecturas en tarjetas animadas con estadísticas, curiosidades y tus libros favoritos.</p>
+<div class="actions"><button class="primary start"><i data-i="sparkles"></i>Crear mi resumen</button><button id="demo"><i data-i="circle-play"></i>Ver ejemplo</button></div>
+</div>
+<div class="show">
+<div class="deck">
+<canvas id="back1"></canvas><canvas id="back2"></canvas><canvas id="front" role="button" tabindex="0" aria-label="Abrir ejemplo"></canvas>
+<svg class="doodle" viewBox="0 0 600 500" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M64 40l-13 -22M47 56L18 43M42 78l-22 1M530 8Q530 42 557 43Q532 46 530 78Q527 45 504 43Q529 41 530 8ZM570 59Q570 77 585 78Q570 79 570 96Q569 79 556 78Q570 76 570 59" /><path d="M27 436Q28 463 47 465Q27 466 27 492Q26 466 8 465Q27 462 27 436Z"/></svg>
+</div>
+<div class="controls"><button id="prev" aria-label="Anterior"><i data-i="arrow-left"></i></button><div id="dots"></div><button id="next" aria-label="Siguiente"><i data-i="arrow-right"></i></button></div>
+</div>
+</section>
+<section id="steps"><h2>Cómo funciona</h2><div class="cols">
+<article><i data-i="book-open"></i><h3>Agrega tus libros</h3><p>Importa tu CSV de Goodreads, busca títulos o añádelos a mano.</p></article>
+<article><i data-i="palette"></i><h3>Personaliza tu resumen</h3><p>Elige el año, añade tu nombre y dale tu color a cada tarjeta.</p></article>
+<article><i data-i="download"></i><h3>Descarga y comparte</h3><p>Guarda tus tarjetas para Facebook o las historias de Instagram.</p></article></div>
+<button class="primary start">Crear mi resumen <i data-i="arrow-right"></i></button></section>
+</main>
+<footer>Hecho con <span>♥</span> por <a href="https://x.com/sebastiancvy" target="_blank" rel="noopener noreferrer">Sebastian Acevedo</a></footer>
+<dialog><button id="close" aria-label="Cerrar"><i data-i="x"></i></button><div id="body"></div></dialog>
+<script src="papaparse.min.js"></script><script src="icons.js"></script><script src="language.js"></script><script src="cards.js"></script><script src="demo-ee62fc930aaf.js"></script><script src="covers.js"></script><script src="fflate.min.js"></script><script src="mp4-muxer.js"></script><script src="export.js"></script><script src="app.js"></script><script src="share.js"></script></html>
+

@@ -193,7 +193,11 @@ function paint(canvas,data,id,palette=id%6,time=1){
  const compact=known.length>20
  line(pages,compact?374:460,compact?235:290,'600 F')
  line(L('páginas leídas',"pages read"),compact?484:596,compact?100:122,'italic 550 F')
- line(L('A más páginas, más ancho el lomo.',"More pages, wider spines."),compact?566:706,50)
+ const equivalent=Math.round(total/30)/10
+ const comparison=equivalent>=2
+  ?L('Como leer '+num(equivalent)+' libros de 300 páginas.','Like reading '+num(equivalent)+' books of 300 pages each.')
+  :L('Cada página me llevó un poco más lejos.','Every page took me a little further.')
+ line(comparison,compact?566:706,45)
  line(num(Math.round(total/known.length))+L(' pág. por libro · ≈ '," pages per book · ≈ ")+num(total*250)+L(' palabras'," words")+note,compact?626:771,41)
  break
  }

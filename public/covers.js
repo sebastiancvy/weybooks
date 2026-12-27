@@ -85,7 +85,7 @@ async function remoteImage(url){
  try{
   const response=await fetch(url,{signal:AbortSignal.timeout(url.startsWith('/')?10000:6200),credentials:'omit'})
   if(url.startsWith('/api/cover/open/')&&!response.ok)throw Error('Open Library')
-  if([429,502,503,504].includes(response.status)&&url.startsWith('/api/cover/')&&!url.includes('ebook')){
+  if([429,502,503,504].includes(response.status)&&url.startsWith('/api/cover/')&&!url.includes('ebook')&&!url.startsWith('/api/cover/r2/')){
    await new Promise(done=>setTimeout(done,1200))
    const retry=await fetch(url,{signal:AbortSignal.timeout(9500),credentials:'omit'})
    if(retry.ok&&retry.headers.get('Content-Type')?.startsWith('image/'))return await readImage(await retry.blob())
@@ -148,6 +148,14 @@ async function resolveCover(b){
  if(b.goodreads&&location.protocol!=='file:'){
   const image=await remoteImage('/api/cover/goodreads/'+b.goodreads)
   if(image)return image
+ }
+ // A title search may return several editions. Limit speculative R2 reads.
+ if(!fileMode){
+  const candidates=new Set([b.isbn,...(b.editions||[]).slice(0,3)].flatMap(isbnVariants))
+  for(const code of candidates){
+   const img=await remoteImage('/api/cover/r2/'+code+'.jpg')
+   if(img){resolvedISBN.set(coverKey(b),code);return img}
+  }
  }
  const tried=new Set()
  async function localCover(isbn){

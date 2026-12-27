@@ -86,6 +86,29 @@ async function recap(request,env,url){
  if(record)html=recapMeta(html,record,url,en)
  return new Response(request.method==='HEAD'?null:html,{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}})
 }
+// R2 stays private. Only the exact ISBN.jpg object can be read.
+async function storedCover(request,url,bucket){
+ const fail=status=>new Response(null,{status,headers:{'Cache-Control':'no-store'}})
+ if(request.method!=='GET')return fail(405)
+ const match=/^\/api\/cover\/r2\/(\d{9}[\dX]|\d{13})\.jpg$/.exec(url.pathname)
+ if(!match||url.search)return fail(400)
+ if(!bucket)return fail(501)
+ try{
+  const object=await bucket.get(match[1]+'.jpg')
+  if(!object)return fail(404)
+  if(object.size>8*1024*1024){
+   await object.body.cancel()
+   return fail(413)
+  }
+  const bytes=new Uint8Array(await object.arrayBuffer())
+  if(bytes[0]!==255||bytes[1]!==216||bytes[2]!==255)return fail(415)
+  return new Response(bytes,{headers:{
+   'Content-Type':'image/jpeg','X-Content-Type-Options':'nosniff',
+   'Cache-Control':'public, max-age=300, s-maxage=3600',
+   'Content-Disposition':'inline','ETag':object.httpEtag
+  }})
+ }catch{return fail(503)}
+}
 export default {
  async fetch(request,env,ctx){
   const url=new URL(request.url)
@@ -103,9 +126,10 @@ export default {
    const cached=await cache.match(request).catch(()=>null)
    if(cached)return cached
   }
-  const result=await fetchCover(request,url)
+  const fromR2=url.pathname.startsWith('/api/cover/r2/')
+  const result=fromR2?await storedCover(request,url,env.WEYBOOKS_COVERS):await fetchCover(request,url)
   if(result.ok){
-   result.headers.set('Cache-Control','public, max-age=604800, s-maxage=2592000')
+   if(!fromR2)result.headers.set('Cache-Control','public, max-age=604800, s-maxage=2592000')
    result.headers.set('X-Content-Type-Options','nosniff')
    if(cache){
     const pending=cache.put(request,result.clone()).catch(()=>{})

@@ -126,7 +126,7 @@ function setupShare(getState){
    if(saved?.key===key&&saved.include===include&&saved.count===count)link=saved.link
    else if(location.protocol!=='file:'){
     try{
-     const response=await fetch('/api/recaps',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(snapshot(state,fragment,include)),signal:AbortSignal.timeout(30000)})
+     const response=await fetch('/api/recaps',{method:'POST',headers:{'Content-Type':'application/json','X-Weybooks-Lang':english?'en':'es'},body:JSON.stringify(snapshot(state,fragment,include)),signal:AbortSignal.timeout(30000)})
      if(response.ok){
       const {code}=await response.json()
       if(/^[\w-]{12}$/.test(code)){

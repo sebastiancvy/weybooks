@@ -17,7 +17,7 @@ $('#faq').onclick=()=>screen(english?englishHelp():`<h2>Ayuda</h2>
 <details><summary>¿Qué libros se incluyen?</summary><p>Solo los marcados como leídos. Filtramos por fecha de finalización. Los que no tienen fecha aparecen en «Todos los años». Cada fila cuenta una vez. También puedes usar un CSV con Título, Autor, Páginas, Fecha de lectura (AAAA-MM-DD) y Valoración de 1 a 5. Sin columna de estado, todas las filas se consideran leídas.</p></details>
 <details><summary>¿Cómo se calculan las estadísticas?</summary><p>Las páginas se suman solo si están disponibles. Estimamos 250 palabras por página y 30 páginas por hora. Los empates mantienen el orden de tu lista.</p></details>
 <details><summary>¿Cómo se ordenan los colores?</summary><p>El lomo toma el tono que más se repite en la portada. «Por colores» incluye todas las lecturas del período. Primero aparecen los colores del arcoíris, después los tonos neutros y al final los libros sin imagen. Puedes subir una portada al editar cada libro.</p></details>
-<details><summary>¿Se guardan mis datos?</summary><p>Al compartir, el resumen se guarda en Cloudflare KV para generar un enlace corto. Si los catálogos fallan, el Worker consulta la portada de Amazon por ISBN antes de buscar en R2. Para recuperar portadas de Goodreads se consulta el identificador público de cada libro. Quien tenga el enlace compartido puede ver tu perfil y las lecturas incluidas. La lista se procesa en esta pestaña y se borra al recargar. Para buscar portadas se consulta el ISBN en Open Library y, si hace falta, en Google Books mediante Cloudflare. El título y el autor también pueden enviarse a Apple Books y a <a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a>. Las páginas sugeridas pueden variar según la edición.</p></details>`)
+<details><summary>¿Se guardan mis datos?</summary><p>Al compartir, el resumen se guarda en Cloudflare KV para generar un enlace corto. Si los catálogos fallan, el Worker consulta la portada de Amazon por ISBN antes de buscar en R2. Para recuperar portadas de Goodreads se consulta el identificador público de cada libro. Quien tenga el enlace compartido puede ver tu perfil y las lecturas incluidas. Para medir el uso guardamos estadísticas de generación, importación y descargas, país, dispositivo, idioma y recuentos diarios de títulos, autores, ISBN, portadas y valoraciones. Una visita se distingue hasta recargar la pestaña. Estas estadísticas excluyen nombres de lectores, IP y archivos CSV. La lista se procesa en esta pestaña y se borra al recargar. Para buscar portadas se consulta el ISBN en Open Library y, si hace falta, en Google Books mediante Cloudflare. El título y el autor también pueden enviarse a Apple Books y a <a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a>. Las páginas sugeridas pueden variar según la edición.</p></details>`)
 let slide=0
 const sample=stats(demo),slides=[0,1,2,9,7]
 function hero(i,animate=true){
@@ -35,6 +35,20 @@ $('#prev').onclick=()=>hero(slide-1)
 $('#next').onclick=()=>hero(slide+1)
 $('#demo').onclick=$('#front').onclick=()=>viewer(sample,slides[slide])
 $('#front').onkeydown=e=>{if(e.key==='Enter')$('#front').click()}
+function activity(kind,values={}){
+ if(location.protocol!=='https:'&&!['127.0.0.1','localhost'].includes(location.hostname))return
+ try{
+  const body=JSON.stringify({kind,lang:english?'en':'es',...values})
+  fetch('/api/activity',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},body,keepalive:body.length<30000}).catch(()=>{})
+ }catch{}
+}
+const readingVisit=crypto.randomUUID?.()||''
+function measureGeneration(books){
+ activity('generate',{visit:readingVisit,books:books.map(b=>[b.title,b.author,b.isbn,b.pages,b.rating])})
+ if(navigator.onLine)Promise.all(books.filter(b=>!customImages.has(b)).map(async b=>[b.title,b.author,b.isbn,0,0,await loadCover(b)?1:0])).then(rows=>{
+  if(rows.length&&navigator.onLine)activity('covers',{books:rows})
+ }).catch(()=>{})
+}
 const profile={name:'',social:'',year:YEAR,books:[]}
 const filtered=()=>profile.books.filter(b=>!profile.year||b.year===profile.year)
 function parseCSV(source){
@@ -74,10 +88,12 @@ function editor(message=''){
  $('#file').onchange=async e=>{
  const file=e.target.files[0];if(!file)return
  try{
- const incoming=parseCSV(await file.text())
+ const source=await file.text()
+ const incoming=parseCSV(source)
  const existing=new Set(profile.books.map(b=>JSON.stringify(b)))
  const fresh=incoming.filter(b=>!existing.has(JSON.stringify(b)))
  profile.books.push(...fresh)
+ if(fresh.length)activity(/exclusive shelf/i.test(source.split('\n',1)[0])?'import':'csv')
  if(!filtered().length)profile.year=Math.max(...incoming.map(b=>b.year))
  editor(fresh.length+L(' libros añadidos a la biblioteca. '," books added to your library. ")+(incoming.length-fresh.length?L('Se omitieron los ya importados.',"Previously imported books were skipped."):''))
  }catch(error){$('#msg').textContent=error.message;e.target.value=''}
@@ -88,6 +104,7 @@ function editor(message=''){
  e.preventDefault()
  if(!profile.name.trim())return $('#msg').textContent=L('Escribe tu nombre.',"Enter your name.")
  if(!filtered().length)return $('#msg').textContent=L('Añade algún libro o elige otro período.',"Add a book or choose a different period.")
+ measureGeneration(filtered())
  viewer(stats({...profile,name:profile.name.trim(),social:profile.social.trim().replace(/^@?(.+)$/,'@$1'),books:filtered()}))
  }
  refresh()
@@ -292,8 +309,9 @@ function viewer(data,id=0){
  $('#right').onclick=()=>{id=ids[(ids.indexOf(id)+1)%ids.length];render()}
  $('#format').onchange=e=>{story=!!e.target.selectedIndex;render()}
  $('#return').onclick=()=>editor()
- function download(blob,file){
+ function download(blob,file,items,video,zip){
  const a=document.createElement('a');a.download=file;a.href=URL.createObjectURL(blob);a.click()
+ if(!example&&blob?.size)activity('export',{cards:items,story,video,zip})
  setTimeout(()=>URL.revokeObjectURL(a.href),60000)
  }
  const filename=()=>'Weybooks-'+(data.year||L('historial',"all-years"))+'-'+titles[id]+'-'+(story?L('historia',"story"):'post')
@@ -304,7 +322,7 @@ function viewer(data,id=0){
  btn.disabled=false
  if(!ok)return
  draw(canvas,data,id,chosen[id],story,false)
- const file=filename();canvas.toBlob(blob=>download(blob,file+'.png'))
+ const file=filename(),cards=[[id,chosen[id]??id%6]];canvas.toBlob(blob=>download(blob,file+'.png',cards,false,false))
  }
  const type=window.MediaRecorder&&['video/mp4;codecs=avc1.42002a','video/mp4','video/webm;codecs=vp8','video/webm'].find(v=>MediaRecorder.isTypeSupported(v))
  const zip=$('#zip'),kind=$('#zipType'),cancel=$('#cancelExport')
@@ -338,7 +356,7 @@ function viewer(data,id=0){
     out.width=1080;out.height=story?1920:1350
     blob=await recordCard(out,data,id,chosen[id]??id%6,type,signal)
    }
-   if(!signal.aborted&&dialog.open&&canvas.isConnected)download(blob,file)
+   if(!signal.aborted&&dialog.open&&canvas.isConnected)download(blob,file,(all?ids:[id]).map(i=>[i,chosen[i]??i%6]),motion,all)
    report('')
   }catch(error){
    report(L('No se pudo completar la descarga. ',"Could not complete the download. ")+(motion?L('Prueba con PNG.',"Try PNG."):L('Vuelve a intentarlo.',"Please try again.")))

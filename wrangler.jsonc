@@ -1,8 +1,10 @@
 {
   "name": "weybooks",
   "compatibility_date": "2025-09-01",
-  "main": "./public/_worker.js",
+  "main": "./worker.mjs",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [{ "binding": "STATS_DB", "database_name": "weybooks-stats" }],
   "kv_namespaces": [{ "binding": "WEYBOOKS_KV" }],
   "r2_buckets": [{ "binding": "WEYBOOKS_COVERS", "bucket_name": "weybooks-portadas" }],
-  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/","/index.html","/api/cover/*","/api/recaps","/r/*"] }
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/stats","/stats/*","/api/activity","/","/index.html","/api/cover/*","/api/recaps","/r/*"] }
 }
